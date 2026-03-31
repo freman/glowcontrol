@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>GlowControl</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: system-ui, sans-serif;
+      background: #0f1117;
+      color: #e2e8f0;
+      min-height: 100vh;
+    }
+
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 1rem 1.5rem;
+      background: #1a1d27;
+      border-bottom: 1px solid #2d3148;
+    }
+
+    header h1 { font-size: 1.25rem; font-weight: 600; letter-spacing: 0.02em; }
+
+    #mqtt-status {
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+      font-size: 0.875rem;
+      color: #94a3b8;
+    }
+
+    #mqtt-dot {
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      background: #64748b;
+      transition: background 0.3s;
+    }
+
+    #mqtt-dot.online  { background: #22c55e; }
+    #mqtt-dot.offline { background: #ef4444; }
+
+    main { padding: 1.5rem; display: flex; flex-direction: column; gap: 1.5rem; max-width: 640px; }
+
+    section {
+      background: #1a1d27;
+      border: 1px solid #2d3148;
+      border-radius: 0.75rem;
+      padding: 1.25rem;
+    }
+
+    section h2 {
+      font-size: 0.75rem;
+      font-weight: 600;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: #64748b;
+      margin-bottom: 1rem;
+    }
+
+    /* Relays */
+    #relay-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 0.75rem;
+    }
+
+    .relay-btn {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 0.25rem;
+      padding: 0.875rem 0.5rem;
+      border: none;
+      border-radius: 0.5rem;
+      cursor: pointer;
+      font-size: 0.75rem;
+      font-weight: 600;
+      letter-spacing: 0.05em;
+      transition: background 0.15s, transform 0.1s;
+      background: #374151;
+      color: #9ca3af;
+    }
+
+    .relay-btn:active { transform: scale(0.96); }
+
+    .relay-btn .relay-num {
+      font-size: 1.125rem;
+      font-weight: 700;
+      color: inherit;
+    }
+
+    .relay-btn .relay-label {
+      font-size: 0.65rem;
+      font-weight: 400;
+      opacity: 0.75;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 100%;
+    }
+
+    .relay-btn.on {
+      background: #166534;
+      color: #86efac;
+    }
+
+    .relay-btn.off {
+      background: #374151;
+      color: #9ca3af;
+    }
+
+    /* Tamper */
+    #tamper-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    #tamper-row span { font-size: 0.9rem; color: #94a3b8; }
+
+    #tamper-badge {
+      padding: 0.3rem 0.875rem;
+      border-radius: 9999px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      border: none;
+      cursor: default;
+    }
+
+    #tamper-badge.secure   { background: #14532d; color: #86efac; }
+    #tamper-badge.tampered { background: #7f1d1d; color: #fca5a5; animation: pulse 1s infinite; cursor: pointer; }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50%       { opacity: 0.6; }
+    }
+
+    /* Battery */
+    #battery-section { display: none; }
+    #battery-section.visible { display: block; }
+
+    #battery-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: 0.75rem;
+    }
+
+    #battery-pct { font-size: 1.5rem; font-weight: 700; }
+    #battery-volts-temp { font-size: 0.85rem; color: #94a3b8; }
+
+    #battery-bar-track {
+      width: 100%;
+      height: 10px;
+      background: #2d3148;
+      border-radius: 9999px;
+      overflow: hidden;
+      margin-bottom: 0.75rem;
+    }
+
+    #battery-bar-fill {
+      height: 100%;
+      border-radius: 9999px;
+      transition: width 0.4s ease, background 0.4s ease;
+      background: #22c55e;
+    }
+
+    #battery-bar-fill.amber   { background: #f59e0b; }
+    #battery-bar-fill.red     { background: #ef4444; }
+    #battery-bar-fill.charging {
+      background: linear-gradient(90deg, #22c55e 0%, #86efac 50%, #22c55e 100%);
+      background-size: 200% 100%;
+      animation: shimmer 1.5s linear infinite;
+    }
+
+    @keyframes shimmer {
+      0%   { background-position: 100% 0; }
+      100% { background-position: -100% 0; }
+    }
+
+    #battery-status {
+      display: flex;
+      gap: 1rem;
+      font-size: 0.85rem;
+      color: #94a3b8;
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>GlowControl</h1>
+  <div id="mqtt-status">
+    <div id="mqtt-dot"></div>
+    <span id="mqtt-label">Connecting...</span>
+  </div>
+</header>
+
+<main>
+  <section>
+    <h2>Relays</h2>
+    <div id="relay-grid">
+      <button class="relay-btn off" data-relay="1" onclick="toggleRelay(1)">
+        <span class="relay-num">1</span><span class="relay-state">OFF</span><span class="relay-label"></span>
+      </button>
+      <button class="relay-btn off" data-relay="2" onclick="toggleRelay(2)">
+        <span class="relay-num">2</span><span class="relay-state">OFF</span><span class="relay-label"></span>
+      </button>
+      <button class="relay-btn off" data-relay="3" onclick="toggleRelay(3)">
+        <span class="relay-num">3</span><span class="relay-state">OFF</span><span class="relay-label"></span>
+      </button>
+      <button class="relay-btn off" data-relay="4" onclick="toggleRelay(4)">
+        <span class="relay-num">4</span><span class="relay-state">OFF</span><span class="relay-label"></span>
+      </button>
+    </div>
+  </section>
+
+  <section>
+    <h2>Tamper</h2>
+    <div id="tamper-row">
+      <span>Enclosure</span>
+      <button id="tamper-badge" class="secure" onclick="resetTamper()">Secure</button>
+    </div>
+  </section>
+
+  <section id="battery-section">
+    <h2>Battery</h2>
+    <div id="battery-header">
+      <span id="battery-pct">--%</span>
+      <span id="battery-volts-temp">-- V &nbsp; --&deg;C</span>
+    </div>
+    <div id="battery-bar-track">
+      <div id="battery-bar-fill" style="width:0%"></div>
+    </div>
+    <div id="battery-status">
+      <span id="battery-charge-label">--</span>
+      <span id="battery-power-label">--</span>
+    </div>
+  </section>
+</main>
+
+<script>
+  // SSE state
+  let es = null;
+
+  function connect() {
+    es = new EventSource('/events');
+
+    es.addEventListener('sync', e => {
+      setSSEStatus(true);
+      applySnapshot(JSON.parse(e.data));
+    });
+
+    es.addEventListener('state', e => {
+      applyUpdate(JSON.parse(e.data));
+    });
+
+    es.onerror = () => {
+      setSSEStatus(false);
+      es.close();
+      setTimeout(connect, 3000);
+    };
+  }
+
+  function setSSEStatus(online) {
+    const dot = document.getElementById('mqtt-dot');
+    const label = document.getElementById('mqtt-label');
+    dot.className = online ? 'online' : 'offline';
+    label.textContent = online ? 'Online' : 'Offline';
+  }
+
+  function applySnapshot(data) {
+    if (data.relays) data.relays.forEach(r => setRelay(r.index, r.on, r.label));
+    if (data.tamper)  setTamper(data.tamper.triggered);
+    if (data.battery) setBattery(data.battery);
+  }
+
+  function applyUpdate(data) {
+    switch (data.type) {
+      case 'relay':   setRelay(data.relay, data.on); break;
+      case 'tamper':  setTamper(data.triggered); break;
+      case 'battery': setBattery(data); break;
+    }
+  }
+
+  function setRelay(n, on, label) {
+    const btn = document.querySelector(`[data-relay="${n}"]`);
+    if (!btn) return;
+    btn.className = 'relay-btn ' + (on ? 'on' : 'off');
+    btn.querySelector('.relay-state').textContent = on ? 'ON' : 'OFF';
+    btn.dataset.on = on ? '1' : '0';
+    if (label !== undefined) btn.querySelector('.relay-label').textContent = label;
+  }
+
+  function setTamper(triggered) {
+    const badge = document.getElementById('tamper-badge');
+    if (triggered) {
+      badge.className = 'tampered';
+      badge.textContent = 'TAMPERED';
+    } else {
+      badge.className = 'secure';
+      badge.textContent = 'Secure';
+    }
+  }
+
+  function setBattery(bat) {
+    const sec = document.getElementById('battery-section');
+    if (!bat.available) { sec.classList.remove('visible'); return; }
+    sec.classList.add('visible');
+
+    document.getElementById('battery-pct').textContent = bat.percentage + '%';
+    document.getElementById('battery-volts-temp').innerHTML =
+      bat.voltage.toFixed(3) + ' V &nbsp; ' + bat.temperature.toFixed(1) + '&deg;C';
+
+    const fill = document.getElementById('battery-bar-fill');
+    fill.style.width = bat.percentage + '%';
+    fill.className = '';
+    if (bat.charging) {
+      fill.classList.add('charging');
+    } else if (bat.percentage < 15) {
+      fill.classList.add('red');
+    } else if (bat.percentage < 30) {
+      fill.classList.add('amber');
+    }
+
+    document.getElementById('battery-charge-label').textContent =
+      bat.charging ? '\u26A1 Charging' : '\uD83D\uDD0B On battery';
+    document.getElementById('battery-power-label').textContent =
+      bat.power_connected ? '\uD83D\uDD0C Power connected' : '\u26A0 No power input';
+  }
+
+  function resetTamper() {
+    const badge = document.getElementById('tamper-badge');
+    if (!badge.classList.contains('tampered')) return;
+    fetch('/api/tamper/reset', { method: 'POST' }).catch(() => {});
+  }
+
+  function toggleRelay(n) {
+    const btn = document.querySelector(`[data-relay="${n}"]`);
+    if (!btn) return;
+    const on = btn.dataset.on !== '1';
+    // Optimistic update
+    setRelay(n, on);
+    fetch('/api/relay/' + n, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ on })
+    }).then(r => {
+      if (r.ok) return r.json();
+      throw new Error('request failed');
+    }).then(data => {
+      // SSE will confirm, but apply immediately in case SSE lags
+      setRelay(data.index, data.on);
+    }).catch(() => {
+      // SSE will correct state on next event
+    });
+  }
+
+  connect();
+</script>
+</body>
+</html>

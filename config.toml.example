@@ -1,0 +1,24 @@
+[Logging]
+# Human = true enables coloured text output; false (default) outputs JSON.
+Human = false
+Level = "info"   # debug, info, warn, error
+
+[MQTT]
+ClientName = "glowcontrol"
+Brokers    = ["tcp://localhost:1883"]
+Username   = ""
+Password   = ""
+KeepAlive  = "60s"
+PingTimeout = "1s"
+
+[HTTP]
+# Set to empty string "" to disable the web server.
+Listen = ":8080"
+
+[Hardware]
+TamperPin            = 17    # BCM GPIO number
+TamperPollHz         = 50    # Software polling fallback (Hz)
+RelayAddress         = 16    # EP-0099 I2C address (0x10)
+PiSugarAddress       = 87    # PiSugar3 I2C address (0x57)
+PiSugarPollInterval  = "30s" # Min 5s
+PiSugarEnabled       = true  # Set false if no PiSugar3 installed
