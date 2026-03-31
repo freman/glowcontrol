@@ -107,3 +107,7 @@ The `Makefile` also has `fix` (applies Go 1.26 modernizations) and `lint` target
 ```
 
 The daemon expects I2C to be enabled on the Pi (`sudo raspi-config` - Interface Options - I2C) and the running user to have access to `/dev/i2c-*` and `/dev/gpiochip0` (typically via the `i2c` and `gpio` groups).
+
+## Credits
+
+Once again, I borrowed the aid of [Claude](https://claude.ai) (Anthropic) for a bit of the refactoring and 100% of the UI
