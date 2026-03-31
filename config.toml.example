@@ -18,7 +18,9 @@ Listen = ":8080"
 [Hardware]
 TamperPin            = 17    # BCM GPIO number
 TamperPollHz         = 50    # Software polling fallback (Hz)
+TamperInvert         = false # true = normally-open switch (invert active-low logic)
 RelayAddress         = 16    # EP-0099 I2C address (0x10)
 PiSugarAddress       = 87    # PiSugar3 I2C address (0x57)
 PiSugarPollInterval  = "30s" # Min 5s
 PiSugarEnabled       = true  # Set false if no PiSugar3 installed
+RelayLabels          = ["Garden Lights", "Christmas Lights", "FM TX", ""]  # Optional display labels for relays 1-4

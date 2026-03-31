@@ -34,19 +34,23 @@ Both I2C devices share the same bus - the EP-0099 at address `0x10` and the PiSu
 - Relay state survives daemon restarts - hardware is read on startup, not reset
 - Local-first - works without internet, without Home Assistant, without anything except the Pi
 
+## Dashboard
+
+![GlowControl web dashboard](image.jpg)
+
 ## Configuration
 
-Copy `config.toml.example` to one of:
-- `/etc/glowcontrol/config.toml`
-- `~/.glowcontrol/config.toml`
+Copy `config.toml.example` to one of (searched in this order, first match wins):
 - `./config.toml`
+- `~/.glowcontrol/config.toml`
+- `/etc/glowcontrol/config.toml`
 
 Key settings:
 
 ```toml
 [Hardware]
-RelayLabels = ["Garden Lights", "Christmas Lights", "FM TX", ""]
-TamperInvert = false   # true if your switch is normally-open
+RelayLabels  = ["Garden Lights", "Christmas Lights", "FM TX", ""]
+TamperInvert = false  # true if your switch is normally-open
 PiSugarEnabled = true
 ```
 

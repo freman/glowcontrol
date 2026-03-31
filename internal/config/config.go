@@ -1,6 +1,9 @@
 package config
 
 import (
+	"fmt"
+	"log/slog"
+	"os"
 	"strings"
 	"time"
 
@@ -47,9 +50,13 @@ func Load() (*Config, error) {
 	v := viper.New()
 	v.SetConfigName("config")
 	v.SetConfigType("toml")
-	v.AddConfigPath("/etc/glowcontrol/")
-	v.AddConfigPath("$HOME/.glowcontrol/")
 	v.AddConfigPath(".")
+
+	if home, err := os.UserHomeDir(); err == nil {
+		v.AddConfigPath(home + "/.glowcontrol/")
+	}
+
+	v.AddConfigPath("/etc/glowcontrol/")
 
 	setDefaults(v)
 
@@ -60,6 +67,10 @@ func Load() (*Config, error) {
 		if _, ok := err.(viper.ConfigFileNotFoundError); !ok {
 			return nil, err
 		}
+
+		slog.Info("no config file found, using defaults")
+	} else {
+		slog.Info("loaded config", "file", v.ConfigFileUsed())
 	}
 
 	return &Config{
@@ -69,7 +80,7 @@ func Load() (*Config, error) {
 		},
 		MQTT: MQTT{
 			ClientName:  v.GetString("MQTT.ClientName"),
-			Brokers:     v.GetStringSlice("MQTT.Brokers"),
+			Brokers:     toStringSlice(v.Get("MQTT.Brokers")),
 			Username:    v.GetString("MQTT.Username"),
 			Password:    v.GetString("MQTT.Password"),
 			KeepAlive:   v.GetDuration("MQTT.KeepAlive"),
@@ -82,13 +93,32 @@ func Load() (*Config, error) {
 			TamperPin:           v.GetInt("Hardware.TamperPin"),
 			TamperPollHz:        v.GetInt("Hardware.TamperPollHz"),
 			TamperInvert:        v.GetBool("Hardware.TamperInvert"),
-			RelayLabels:         v.GetStringSlice("Hardware.RelayLabels"),
+			RelayLabels:         toStringSlice(v.Get("Hardware.RelayLabels")),
 			RelayAddress:        uint16(v.GetInt("Hardware.RelayAddress")),
 			PiSugarAddress:      uint16(v.GetInt("Hardware.PiSugarAddress")),
 			PiSugarPollInterval: v.GetDuration("Hardware.PiSugarPollInterval"),
 			PiSugarEnabled:      v.GetBool("Hardware.PiSugarEnabled"),
 		},
 	}, nil
+}
+
+// toStringSlice converts whatever go-toml v2 hands back for a TOML array into
+// a plain []string. GetStringSlice relies on cast which doesn't always handle
+// the []interface{} that go-toml v2 produces.
+func toStringSlice(raw any) []string {
+	switch val := raw.(type) {
+	case []string:
+		return val
+	case []interface{}:
+		out := make([]string, len(val))
+		for i, item := range val {
+			out[i] = fmt.Sprintf("%v", item)
+		}
+
+		return out
+	}
+
+	return nil
 }
 
 func setDefaults(v *viper.Viper) {
