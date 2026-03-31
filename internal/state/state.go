@@ -19,9 +19,19 @@ type BatteryState struct {
 	Temperature    float64
 }
 
+type ChronyState struct {
+	Available    bool
+	ReferenceID  string
+	Stratum      int
+	SystemOffset float64 // seconds, positive = fast, negative = slow
+	RMSOffset    float64 // seconds
+	FrequencyPPM float64 // ppm, positive = fast, negative = slow
+	LeapStatus   string
+}
+
 // Update is broadcast to all subscribers whenever state changes.
 type Update struct {
-	Kind  string // "relay", "tamper", "battery"
+	Kind  string // "relay", "tamper", "battery", "chrony"
 	Relay int    // 1-4, only meaningful when Kind == "relay"
 }
 
@@ -31,6 +41,7 @@ type AppState struct {
 	relays  [4]RelayState
 	tamper  TamperState
 	battery BatteryState
+	chrony  ChronyState
 	subs    []chan Update
 }
 
@@ -129,4 +140,21 @@ func (s *AppState) Battery() BatteryState {
 	defer s.mu.RUnlock()
 
 	return s.battery
+}
+
+// SetChrony replaces the chrony state and broadcasts an update.
+func (s *AppState) SetChrony(c ChronyState) {
+	s.mu.Lock()
+	s.chrony = c
+	s.mu.Unlock()
+
+	s.broadcast(Update{Kind: "chrony"})
+}
+
+// Chrony returns the current chrony state.
+func (s *AppState) Chrony() ChronyState {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+
+	return s.chrony
 }

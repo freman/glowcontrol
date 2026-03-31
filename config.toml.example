@@ -24,3 +24,9 @@ PiSugarAddress       = 87    # PiSugar3 I2C address (0x57)
 PiSugarPollInterval  = "30s" # Min 5s
 PiSugarEnabled       = true  # Set false if no PiSugar3 installed
 RelayLabels          = ["Garden Lights", "Christmas Lights", "FM TX", ""]  # Optional display labels for relays 1-4
+
+[Chrony]
+# Set Enabled = true if this Pi runs chronyd and you want NTP stats in the dashboard and Home Assistant.
+# Requires chronyc to be on PATH. "cmdallow 127/8" in chrony.conf is needed for client stats (not yet implemented).
+Enabled      = false
+PollInterval = "10s"

@@ -26,13 +26,15 @@ type Client struct {
 	appstate       *state.AppState
 	hw             Hardware
 	piSugarEnabled bool
+	chronyEnabled  bool
 	client         pahomqtt.Client
 }
 
 // New creates a Client. Call Run to connect and start the event loop.
 // piSugarEnabled controls whether battery entities are included in HA autodiscovery.
-func New(cfg *config.MQTT, appstate *state.AppState, hw Hardware, piSugarEnabled bool) *Client {
-	return &Client{cfg: cfg, appstate: appstate, hw: hw, piSugarEnabled: piSugarEnabled}
+// chronyEnabled controls whether NTP entities are included in HA autodiscovery.
+func New(cfg *config.MQTT, appstate *state.AppState, hw Hardware, piSugarEnabled, chronyEnabled bool) *Client {
+	return &Client{cfg: cfg, appstate: appstate, hw: hw, piSugarEnabled: piSugarEnabled, chronyEnabled: chronyEnabled}
 }
 
 // Run connects to the broker and blocks until ctx is cancelled.
@@ -108,6 +110,11 @@ func (c *Client) publishAllState(client pahomqtt.Client) {
 	if bat.Available {
 		c.publishBatteryState(client, bat)
 	}
+
+	ch := c.appstate.Chrony()
+	if ch.Available {
+		c.publishChronyState(client, ch)
+	}
 }
 
 func (c *Client) publishUpdate(u state.Update) {
@@ -125,6 +132,11 @@ func (c *Client) publishUpdate(u state.Update) {
 		if bat.Available {
 			c.publishBatteryState(c.client, bat)
 		}
+	case "chrony":
+		ch := c.appstate.Chrony()
+		if ch.Available {
+			c.publishChronyState(c.client, ch)
+		}
 	}
 }
 
@@ -133,6 +145,15 @@ func (c *Client) publishBatteryState(client pahomqtt.Client, bat state.BatterySt
 	client.Publish(c.topic("battery/voltage"), 0, true, fmt.Sprintf("%.3f", bat.Voltage))
 	client.Publish(c.topic("battery/charging"), 0, true, boolPayload(bat.Charging))
 	client.Publish(c.topic("battery/power"), 0, true, boolPayload(bat.PowerConnected))
+}
+
+func (c *Client) publishChronyState(client pahomqtt.Client, ch state.ChronyState) {
+	client.Publish(c.topic("ntp/reference"), 0, true, ch.ReferenceID)
+	client.Publish(c.topic("ntp/stratum"), 0, true, strconv.Itoa(ch.Stratum))
+	client.Publish(c.topic("ntp/offset"), 0, true, fmt.Sprintf("%.6f", ch.SystemOffset*1000))
+	client.Publish(c.topic("ntp/rms_offset"), 0, true, fmt.Sprintf("%.6f", ch.RMSOffset*1000))
+	client.Publish(c.topic("ntp/frequency"), 0, true, fmt.Sprintf("%.3f", ch.FrequencyPPM))
+	client.Publish(c.topic("ntp/leap_status"), 0, true, ch.LeapStatus)
 }
 
 func (c *Client) handleRelayCmd(_ pahomqtt.Client, msg pahomqtt.Message) {
@@ -183,6 +204,36 @@ func (c *Client) publishDiscovery(client pahomqtt.Client) {
 			CommandTopic: fmt.Sprintf("%s/switch/%d/cmd", prefix, i),
 			ForceUpdate:  false,
 		})
+	}
+
+	if c.chronyEnabled {
+		c.publishConfig(client, "sensor", prefix+"_ntp_reference", haSensor{
+			haBase: c.base(prefix+"_ntp_reference", "NTP Reference", c.topic("ntp/reference")),
+		})
+
+		c.publishConfig(client, "sensor", prefix+"_ntp_stratum", haSensor{
+			haBase: c.base(prefix+"_ntp_stratum", "NTP Stratum", c.topic("ntp/stratum")),
+		})
+
+		c.publishConfig(client, "sensor", prefix+"_ntp_offset", haSensor{
+			haBase:            c.base(prefix+"_ntp_offset", "NTP Offset", c.topic("ntp/offset")),
+			UnitOfMeasurement: "ms",
+		})
+
+		c.publishConfig(client, "sensor", prefix+"_ntp_rms_offset", haSensor{
+			haBase:            c.base(prefix+"_ntp_rms_offset", "NTP RMS Offset", c.topic("ntp/rms_offset")),
+			UnitOfMeasurement: "ms",
+		})
+
+		c.publishConfig(client, "sensor", prefix+"_ntp_frequency", haSensor{
+			haBase:            c.base(prefix+"_ntp_frequency", "NTP Frequency", c.topic("ntp/frequency")),
+			UnitOfMeasurement: "ppm",
+		})
+
+		c.publishConfig(client, "sensor", prefix+"_ntp_leap", haSensor{
+			haBase: c.base(prefix+"_ntp_leap", "NTP Leap Status", c.topic("ntp/leap_status")),
+		})
+
 	}
 
 	if !c.piSugarEnabled {

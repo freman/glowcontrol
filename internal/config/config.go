@@ -39,11 +39,17 @@ type Hardware struct {
 	PiSugarEnabled      bool
 }
 
+type Chrony struct {
+	Enabled      bool
+	PollInterval time.Duration
+}
+
 type Config struct {
 	Logging  Logging
 	MQTT     MQTT
 	HTTP     HTTP
 	Hardware Hardware
+	Chrony   Chrony
 }
 
 func Load() (*Config, error) {
@@ -99,6 +105,10 @@ func Load() (*Config, error) {
 			PiSugarPollInterval: v.GetDuration("Hardware.PiSugarPollInterval"),
 			PiSugarEnabled:      v.GetBool("Hardware.PiSugarEnabled"),
 		},
+		Chrony: Chrony{
+			Enabled:      v.GetBool("Chrony.Enabled"),
+			PollInterval: v.GetDuration("Chrony.PollInterval"),
+		},
 	}, nil
 }
 
@@ -138,4 +148,6 @@ func setDefaults(v *viper.Viper) {
 	v.SetDefault("Hardware.PiSugarAddress", 87)
 	v.SetDefault("Hardware.PiSugarPollInterval", "30s")
 	v.SetDefault("Hardware.PiSugarEnabled", true)
+	v.SetDefault("Chrony.Enabled", false)
+	v.SetDefault("Chrony.PollInterval", "10s")
 }

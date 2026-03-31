@@ -9,6 +9,7 @@ import (
 
 	"golang.org/x/sync/errgroup"
 
+	"github.com/fremnet/glowcontrol/internal/chrony"
 	"github.com/fremnet/glowcontrol/internal/config"
 	"github.com/fremnet/glowcontrol/internal/hardware"
 	"github.com/fremnet/glowcontrol/internal/mqtt"
@@ -48,7 +49,17 @@ func main() {
 		return hw.RunBattery(ctx)
 	})
 
-	mqttClient := mqtt.New(&cfg.MQTT, appstate, hw, cfg.Hardware.PiSugarEnabled)
+	eg.Go(func() error {
+		if !cfg.Chrony.Enabled {
+			<-ctx.Done()
+
+			return nil
+		}
+
+		return chrony.Run(ctx, cfg.Chrony.PollInterval, appstate)
+	})
+
+	mqttClient := mqtt.New(&cfg.MQTT, appstate, hw, cfg.Hardware.PiSugarEnabled, cfg.Chrony.Enabled)
 	eg.Go(func() error {
 		return mqttClient.Run(ctx)
 	})

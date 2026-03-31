@@ -191,6 +191,37 @@
       font-size: 0.85rem;
       color: #94a3b8;
     }
+
+    /* NTP */
+    #ntp-section { display: none; }
+    #ntp-section.visible { display: block; }
+
+    #ntp-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: 0.75rem;
+    }
+
+    #ntp-reference { font-size: 1.25rem; font-weight: 700; }
+    #ntp-stratum { font-size: 0.85rem; color: #94a3b8; }
+
+    #ntp-stats {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.4rem 1.5rem;
+    }
+
+    .ntp-stat {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      font-size: 0.85rem;
+    }
+
+    .ntp-stat-label { color: #64748b; }
+    .ntp-stat-value { font-family: monospace; font-size: 0.8rem; }
+
   </style>
 </head>
 <body>
@@ -244,6 +275,32 @@
       <span id="battery-power-label">--</span>
     </div>
   </section>
+
+  <section id="ntp-section">
+    <h2>NTP</h2>
+    <div id="ntp-meta">
+      <span id="ntp-reference">--</span>
+      <span id="ntp-stratum">Stratum --</span>
+    </div>
+    <div id="ntp-stats">
+      <div class="ntp-stat">
+        <span class="ntp-stat-label">Offset</span>
+        <span class="ntp-stat-value" id="ntp-offset">--</span>
+      </div>
+      <div class="ntp-stat">
+        <span class="ntp-stat-label">RMS</span>
+        <span class="ntp-stat-value" id="ntp-rms">--</span>
+      </div>
+      <div class="ntp-stat">
+        <span class="ntp-stat-label">Frequency</span>
+        <span class="ntp-stat-value" id="ntp-freq">--</span>
+      </div>
+      <div class="ntp-stat">
+        <span class="ntp-stat-label">Leap</span>
+        <span class="ntp-stat-value" id="ntp-leap">--</span>
+      </div>
+    </div>
+  </section>
 </main>
 
 <script>
@@ -280,6 +337,7 @@
     if (data.relays) data.relays.forEach(r => setRelay(r.index, r.on, r.label));
     if (data.tamper)  setTamper(data.tamper.triggered);
     if (data.battery) setBattery(data.battery);
+    if (data.chrony)  setNTP(data.chrony);
   }
 
   function applyUpdate(data) {
@@ -287,6 +345,7 @@
       case 'relay':   setRelay(data.relay, data.on); break;
       case 'tamper':  setTamper(data.triggered); break;
       case 'battery': setBattery(data); break;
+      case 'chrony':  setNTP(data.chrony); break;
     }
   }
 
@@ -334,6 +393,33 @@
       bat.charging ? '\u26A1 Charging' : '\uD83D\uDD0B On battery';
     document.getElementById('battery-power-label').textContent =
       bat.power_connected ? '\uD83D\uDD0C Power connected' : '\u26A0 No power input';
+  }
+
+  function setNTP(ntp) {
+    const sec = document.getElementById('ntp-section');
+    if (!ntp.available) { sec.classList.remove('visible'); return; }
+    sec.classList.add('visible');
+
+    document.getElementById('ntp-reference').textContent = ntp.reference_id || '--';
+    document.getElementById('ntp-stratum').textContent = 'Stratum ' + ntp.stratum;
+    document.getElementById('ntp-offset').textContent = formatOffset(ntp.system_offset);
+    document.getElementById('ntp-rms').textContent = formatOffset(ntp.rms_offset);
+    document.getElementById('ntp-freq').textContent = formatFreq(ntp.frequency_ppm);
+    document.getElementById('ntp-leap').textContent = ntp.leap_status || '--';
+
+  }
+
+  function formatOffset(s) {
+    if (s == null) return '--';
+    const us = s * 1e6;
+    const sign = s >= 0 ? '+' : '';
+    if (Math.abs(us) < 1000) return sign + us.toFixed(3) + ' \u00b5s';
+    return sign + (s * 1000).toFixed(3) + ' ms';
+  }
+
+  function formatFreq(ppm) {
+    if (ppm == null) return '--';
+    return (ppm >= 0 ? '+' : '') + ppm.toFixed(3) + ' ppm';
   }
 
   function resetTamper() {

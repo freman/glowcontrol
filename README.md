@@ -52,6 +52,9 @@ Key settings:
 RelayLabels  = ["Garden Lights", "Christmas Lights", "FM TX", ""]
 TamperInvert = false  # true if your switch is normally-open
 PiSugarEnabled = true
+
+[Chrony]
+Enabled = true  # exposes NTP stats in the dashboard and Home Assistant
 ```
 
 All keys can also be set via environment variables using `_` as separator (e.g. `MQTT_USERNAME`).
@@ -72,6 +75,12 @@ All topics are prefixed with the client name (default: `glowcontrol`).
 | `glowcontrol/battery/charging` | publish | `on` or `off` |
 | `glowcontrol/battery/power` | publish | `on` or `off` |
 | `glowcontrol/refresh` | subscribe | re-publishes all discovery and state |
+| `glowcontrol/ntp/reference` | publish | reference source name, e.g. `PPS` |
+| `glowcontrol/ntp/stratum` | publish | stratum level, e.g. `1` |
+| `glowcontrol/ntp/offset` | publish | system time offset in ms |
+| `glowcontrol/ntp/rms_offset` | publish | RMS offset in ms |
+| `glowcontrol/ntp/frequency` | publish | frequency error in ppm |
+| `glowcontrol/ntp/leap_status` | publish | e.g. `Normal` |
 
 ## REST API
 

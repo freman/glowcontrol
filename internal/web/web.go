@@ -201,6 +201,13 @@ func (s *Server) emitUpdate(stream *sse.EventStream, u state.Update) {
 			"power_connected": bat.PowerConnected,
 			"temperature":     bat.Temperature,
 		}
+	case "chrony":
+		ch := s.appstate.Chrony()
+		entry := buildChronyEntry(ch)
+		payload = map[string]any{
+			"type":    "chrony",
+			"chrony":  entry,
+		}
 	default:
 		return
 	}
@@ -210,9 +217,10 @@ func (s *Server) emitUpdate(stream *sse.EventStream, u state.Update) {
 
 // stateSnapshot is the shape of /api/state and the SSE sync event.
 type stateSnapshot struct {
-	Relays  []relayEntry  `json:"relays"`
-	Tamper  tamperEntry   `json:"tamper"`
-	Battery batteryEntry  `json:"battery"`
+	Relays  []relayEntry `json:"relays"`
+	Tamper  tamperEntry  `json:"tamper"`
+	Battery batteryEntry `json:"battery"`
+	Chrony  chronyEntry  `json:"chrony"`
 }
 
 type relayEntry struct {
@@ -234,6 +242,16 @@ type batteryEntry struct {
 	Temperature    float64 `json:"temperature"`
 }
 
+type chronyEntry struct {
+	Available    bool    `json:"available"`
+	ReferenceID  string  `json:"reference_id,omitempty"`
+	Stratum      int     `json:"stratum,omitempty"`
+	SystemOffset float64 `json:"system_offset,omitempty"` // seconds
+	RMSOffset    float64 `json:"rms_offset,omitempty"`    // seconds
+	FrequencyPPM float64 `json:"frequency_ppm,omitempty"` // ppm
+	LeapStatus   string  `json:"leap_status,omitempty"`
+}
+
 func (s *Server) buildSnapshot() stateSnapshot {
 	relays := s.appstate.Relays()
 	entries := make([]relayEntry, 4)
@@ -244,6 +262,7 @@ func (s *Server) buildSnapshot() stateSnapshot {
 
 	t := s.appstate.Tamper()
 	bat := s.appstate.Battery()
+	ch := s.appstate.Chrony()
 
 	return stateSnapshot{
 		Relays: entries,
@@ -256,6 +275,19 @@ func (s *Server) buildSnapshot() stateSnapshot {
 			PowerConnected: bat.PowerConnected,
 			Temperature:    bat.Temperature,
 		},
+		Chrony: buildChronyEntry(ch),
+	}
+}
+
+func buildChronyEntry(ch state.ChronyState) chronyEntry {
+	return chronyEntry{
+		Available:    ch.Available,
+		ReferenceID:  ch.ReferenceID,
+		Stratum:      ch.Stratum,
+		SystemOffset: ch.SystemOffset,
+		RMSOffset:    ch.RMSOffset,
+		FrequencyPPM: ch.FrequencyPPM,
+		LeapStatus:   ch.LeapStatus,
 	}
 }
 
